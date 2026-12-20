@@ -112,7 +112,7 @@ function calculated(initial, supervision) {
   const has = (value) => value !== '' && value !== null && value !== undefined;
   const result = {
     ripioCamino: has(initial.camino) ? Number(initial.camino) * 8 * 0.1 : null,
-    ripioLocacion: has(initial.superficie) ? Number(initial.superficie) * 0.1 : null,
+    ripioLocacion: has(initial.superficie) ? Certification.gravelVolume(Number(initial.superficie)) : null,
     fechaEstimada: '', diferencia: null
   };
   if (has(initial.diasOperativos) && supervision.fechaInicio) {
@@ -200,6 +200,16 @@ function updateCertificationYears(list) {
   select.value = selected;
 }
 
+function updateDistricts(list) {
+  const select = $('#district-filter');
+  const selected = select.value;
+  const districts = Certification.districts(list);
+  if (selected.startsWith('district:') && !districts.includes(selected.slice(9))) districts.push(selected.slice(9));
+  select.innerHTML = '<option value="">Todos los distritos</option><option value="missing">Sin distrito informado</option>' +
+    districts.map((district) => `<option value="${escapeHtml(`district:${district}`)}">${escapeHtml(district)}</option>`).join('');
+  select.value = selected;
+}
+
 function certificationPeriod(list) {
   return Certification.period(list, {
     mode: $('#cert-mode').value, year: $('#cert-year').value, month: $('#cert-month').value,
@@ -218,7 +228,8 @@ function renderCertification(list, period) {
   } else if (period.invalid) {
     $('#cert-caption').textContent = 'Corregí el intervalo para ver los resultados.';
   } else {
-    $('#cert-caption').textContent = `${period.filtered.length} locaciones en el período · ${missing} sin fecha de certificación en total`;
+    const scope = $('#district-filter').value ? 'en el distrito seleccionado' : 'en total';
+    $('#cert-caption').textContent = `${period.filtered.length} locaciones en el período · ${missing} sin fecha de certificación ${scope}`;
   }
   const totals = Certification.totals(period.filtered);
   ['superficie', 'corte', 'relleno', 'camino'].forEach((field) => {
@@ -242,12 +253,35 @@ function renderCertification(list, period) {
   }).join('');
 }
 
+function renderGravelAndVolumes(list, ready) {
+  const gravel = Certification.gravel(list);
+  $('#gravel-surface').textContent = ready ? display(gravel.surface.sum) : '—';
+  $('#gravel-volume').textContent = ready ? display(gravel.volume.sum) : '—';
+  $('#gravel-count').textContent = ready ? gravel.surface.count : '—';
+
+  const chart = $('#volume-chart');
+  const entries = Certification.volumes(list);
+  if (!ready || !entries.length) {
+    chart.innerHTML = `<p class="history-empty">${ready ? 'No hay volúmenes de corte o relleno informados para estos filtros.' : 'No hay información disponible.'}</p>`;
+    return;
+  }
+  const max = Math.max(0, ...entries.flatMap((entry) => [entry.corte ?? 0, entry.relleno ?? 0]));
+  chart.innerHTML = entries.map(({ item, corte, relleno }) => {
+    const bar = (label, value, type) => `<span class="volume-bar-row"><span>${label}</span><span class="volume-track"><span class="volume-fill ${type}" style="width:${max && value !== null ? Math.max(0, value / max * 100) : 0}%"></span></span><strong>${escapeHtml(display(value))}</strong></span>`;
+    return `<button type="button" class="volume-chart-row" data-id="${escapeHtml(item.id)}" aria-label="Ver detalle de ${escapeHtml(item.inicial.loc)}. Corte: ${escapeHtml(display(corte))} m³; relleno: ${escapeHtml(display(relleno))} m³">
+      <span class="volume-location">${escapeHtml(item.inicial.loc)}</span>${bar('Corte', corte, 'cut')}${bar('Relleno', relleno, 'fill')}
+    </button>`;
+  }).join('');
+}
+
 function render() {
   const all = state.locaciones;
-  updateCertificationYears(all);
-  const period = certificationPeriod(all);
+  updateDistricts(all);
+  const district = Certification.byDistrict(all, $('#district-filter').value);
+  updateCertificationYears(district);
+  const period = certificationPeriod(district);
   const list = period.filtered;
-  renderCertification(all, period);
+  renderCertification(district, period);
   const search = $('#search').value.trim().toLocaleLowerCase('es');
   const filter = $('#state-filter').value;
   const shown = list.filter((item) =>
@@ -255,6 +289,7 @@ function render() {
     [item.inicial.loc, item.inicial.distrito, item.supervision.ejecuta].some((value) => String(value || '').toLocaleLowerCase('es').includes(search))
   ).sort((a, b) => b.actualizada.localeCompare(a.actualizada));
   const ready = state.connected && !period.invalid;
+  renderGravelAndVolumes(list, ready);
   $('#metric-total').textContent = ready ? list.length : '—';
   $('#metric-progress').textContent = ready ? list.filter((item) => constructionStatus(item).id === 'en-curso').length : '—';
   $('#metric-done').textContent = ready ? list.filter((item) => constructionStatus(item).id === 'finalizada').length : '—';
@@ -271,6 +306,8 @@ function render() {
       <td>${escapeHtml(formatDate(item.inicial.mesCertificacion))}</td>
       <td><span class="badge ${escapeHtml(status.id)}">${escapeHtml(status.label)}</span></td>
       <td>${escapeHtml(display(cut))}${cut == null ? '' : '%'} / ${escapeHtml(display(fill))}${fill == null ? '' : '%'}</td>
+      <td>${escapeHtml(display(item.supervision.ripioLocacion))}<span class="location-project"> · ${escapeHtml(display(item.inicial.superficie))} m² de locación · ${escapeHtml(display(calculated(item.inicial, item.supervision).ripioLocacion))} m³ estimados</span></td>
+      <td>${escapeHtml(display(item.supervision.cantera))}</td>
       <td>${escapeHtml(formatDate(item.actualizada))}</td>
       <td><button class="table-action" type="button" data-id="${escapeHtml(item.id)}" aria-label="Ver detalle de ${escapeHtml(item.inicial.loc)}">Ver detalle →</button></td>
     </tr>`;
@@ -282,7 +319,7 @@ function render() {
   } else if (period.invalid) {
     $('#empty-title').textContent = 'El intervalo de fechas no es válido';
     $('#empty-text').textContent = 'Corregí las fechas de certificación para ver las locaciones.';
-  } else if (search || filter || $('#cert-mode').value !== 'all') {
+  } else if (search || filter || $('#district-filter').value || $('#cert-mode').value !== 'all') {
     $('#empty-title').textContent = 'No encontramos resultados';
     $('#empty-text').textContent = 'Probá con otra búsqueda o cambiá el filtro.';
   } else {
@@ -446,6 +483,7 @@ $('#cert-mode').addEventListener('change', () => {
   render();
 });
 ['#cert-year', '#cert-month', '#cert-from', '#cert-to'].forEach((selector) => $(selector).addEventListener('change', render));
+$('#district-filter').addEventListener('change', render);
 $('#cert-reset').addEventListener('click', () => {
   ['#cert-year', '#cert-month', '#cert-from', '#cert-to'].forEach((selector) => { $(selector).value = ''; });
   $('#cert-mode').value = 'all';
@@ -461,6 +499,10 @@ $('#cert-chart').addEventListener('click', (event) => {
   $('#cert-month').value = month;
   updateCertificationControls();
   render();
+});
+$('#volume-chart').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-id]');
+  if (button) showDetail(button.dataset.id);
 });
 $('#search').addEventListener('input', render);
 $('#state-filter').addEventListener('change', render);

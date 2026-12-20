@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7f6">
   <title>Seguimiento de locaciones | PQD</title>
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script src="certification.js?v=3" defer></script>
-  <script src="app.js?v=3" defer></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script src="certification.js?v=4" defer></script>
+  <script src="app.js?v=4" defer></script>
 </head>
 <body>
   <div class="app">
@@ -40,11 +40,12 @@
 
         <section class="period-panel" aria-labelledby="cert-heading">
           <div class="period-heading">
-            <div><div class="eyebrow muted">ANÁLISIS DE CERTIFICACIÓN</div><h2 id="cert-heading">Panel por período</h2><p>Filtrá los indicadores y el listado por la fecha de certificación.</p></div>
+            <div><div class="eyebrow muted">ANÁLISIS DE CERTIFICACIÓN</div><h2 id="cert-heading">Panel por período y distrito</h2><p>Filtrá los indicadores y el listado por fecha de certificación y distrito.</p></div>
             <button type="button" class="button secondary" id="cert-reset">Limpiar período</button>
           </div>
           <div class="period-controls">
             <label>Período<select id="cert-mode"><option value="all">Todas las locaciones</option><option value="month">Mes y año</option><option value="range">Entre fechas</option><option value="undated">Sin fecha de certificación</option></select></label>
+            <label>Distrito<select id="district-filter"><option value="">Todos los distritos</option></select></label>
             <div id="cert-month-fields" class="period-fields" hidden>
               <label>Año<select id="cert-year"><option value="">Todos los años</option></select></label>
               <label>Mes<select id="cert-month"><option value="">Todos los meses</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></label>
@@ -84,6 +85,24 @@
           </article>
         </section>
 
+        <section class="insights" aria-label="Análisis de ripio y volúmenes">
+          <article class="insight-card">
+            <div class="insight-heading"><div><div class="eyebrow muted">RIPIO DE LOCACIONES</div><h2>Superficie y volumen estimados</h2></div></div>
+            <p class="insight-description">Se considera toda la superficie informada, independientemente del estado de ripio. No representa una medición ejecutada.</p>
+            <div class="volume-grid">
+              <div><span>SUPERFICIE DE LOCACIÓN</span><strong id="gravel-surface">—</strong><small>m² · <span id="gravel-count">—</span> con datos</small></div>
+              <div><span>RIPIO ESTIMADO</span><strong id="gravel-volume">—</strong><small>m³ · superficie × 0,10 m</small></div>
+            </div>
+            <p class="period-help">La cantera y el estado de ripio figuran por locación en el listado.</p>
+          </article>
+          <article class="insight-card">
+            <div class="insight-heading"><div><div class="eyebrow muted">COMPARACIÓN POR LOCACIÓN</div><h2>Volúmenes de corte y relleno</h2></div></div>
+            <p class="insight-description">Volúmenes registrados en m³, proyectados o finales. No son avances ejecutados. Seleccioná una locación para ver su detalle.</p>
+            <div class="volume-legend"><span class="legend-cut">Corte</span><span class="legend-fill">Relleno</span></div>
+            <div id="volume-chart" class="volume-chart" aria-label="Comparación de volúmenes de corte y relleno por locación"></div>
+          </article>
+        </section>
+
         <section class="workspace">
           <div class="section-heading"><div><div class="eyebrow muted">GESTIÓN DE LOCACIONES</div><h2>Seguimiento general <span id="count" class="count">0</span></h2><p>Consultá el estado y registrá las novedades de campo.</p></div><button class="button secondary refresh" id="refresh" type="button">↻ <span>Actualizar</span></button></div>
           <div class="filters">
@@ -91,7 +110,7 @@
             <label class="select-wrap"><span class="sr-only">Filtrar por construcción</span><select id="state-filter"><option value="">Toda construcción</option><option value="sin-inicio">Sin fecha de inicio</option><option value="en-curso">En construcción</option><option value="finalizada">Construcción finalizada</option></select></label>
           </div>
           <div class="table-wrap">
-            <table><thead><tr><th>N.º</th><th>LOCACIÓN</th><th>DTO. / TIPO</th><th>CERTIFICACIÓN</th><th>CONSTRUCCIÓN</th><th>AVANCE CORTE / RELLENO</th><th>ÚLTIMA ACTUALIZACIÓN</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="location-list"></tbody></table>
+            <table><thead><tr><th>N.º</th><th>LOCACIÓN</th><th>DTO. / TIPO</th><th>CERTIFICACIÓN</th><th>CONSTRUCCIÓN</th><th>AVANCE CORTE / RELLENO</th><th>RIPIO LOCACIÓN</th><th>CANTERA / EXTRACCIÓN</th><th>ÚLTIMA ACTUALIZACIÓN</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="location-list"></tbody></table>
             <div id="empty" class="empty" hidden><div class="empty-icon">⌖</div><h3 id="empty-title">Todavía no hay locaciones</h3><p id="empty-text">Topografía puede registrar la primera locación para comenzar.</p></div>
           </div>
         </section>
