@@ -7,7 +7,7 @@
   <title>Seguimiento de locaciones | PQD</title>
   <link rel="stylesheet" href="styles.css?v=4">
   <script src="certification.js?v=4" defer></script>
-  <script src="app.js?v=5" defer></script>
+  <script src="app.js?v=6" defer></script>
 </head>
 <body>
   <div class="app">
@@ -56,7 +56,7 @@
             </div>
           </div>
           <p id="cert-error" class="period-error" role="alert" hidden></p>
-          <p class="period-help">Se utiliza la fecha exacta de «Mes cert.»; el intervalo incluye ambos extremos.</p>
+          <p class="period-help">Se utiliza la fecha exacta de certificación; el intervalo incluye ambos extremos.</p>
           <p id="cert-caption" class="period-caption" role="status">Cargando información de certificación...</p>
         </section>
 
@@ -135,23 +135,37 @@
       <div class="dialog-heading"><div><div class="eyebrow muted">DETALLE DE LOCACIÓN</div><h2 id="detail-title"></h2><p id="detail-project" class="dialog-intro"></p></div><button type="button" class="close" data-close aria-label="Cerrar">×</button></div>
       <div id="detail-summary" class="detail-summary"></div>
       <div id="legacy-detail" class="detail-section" hidden><h3>Datos de la versión anterior</h3><div id="legacy-fields" class="detail-grid"></div></div>
-      <div class="detail-section"><h3>Datos iniciales <span class="section-tag">TOPOGRAFÍA</span></h3><p class="dialog-intro">Actualizá los datos iniciales cuando cambien de proyectados a finales.</p>
-        <form id="survey-form">
-          <div id="survey-fields" class="form-grid"></div>
-          <div id="survey-calculated" class="calculated"></div>
-          <p class="form-error" role="alert" hidden></p>
-          <div class="dialog-actions"><button class="button secondary" type="submit">Guardar datos iniciales</button></div>
-        </form>
-      </div>
-      <div class="detail-section"><h3>Construcción, ripio y limpiezas <span class="section-tag">SUPERVISIÓN</span></h3><p class="dialog-intro">Cada actualización conserva una copia de estos datos en el historial.</p>
-        <form id="update-form">
-          <div id="update-fields" class="form-grid"></div>
-          <div id="update-calculated" class="calculated"></div>
-          <p class="form-error" role="alert" hidden></p>
-          <div class="dialog-actions"><button class="button primary" type="submit">Guardar seguimiento</button></div>
-        </form>
+      <div class="detail-actions">
+        <button type="button" class="button secondary" id="open-survey">Datos iniciales</button>
+        <button type="button" class="button primary" id="open-supervision">Datos de supervisión</button>
       </div>
       <div class="detail-section"><h3>Historial de avances</h3><div id="history"></div></div>
+    </div>
+  </dialog>
+
+  <dialog id="survey-dialog" class="detail-dialog">
+    <div class="dialog-body">
+      <div class="dialog-heading"><div><div class="eyebrow muted">TOPOGRAFÍA</div><h2>Datos iniciales</h2></div><button type="button" class="close" data-close aria-label="Cerrar">×</button></div>
+      <p class="dialog-intro">Actualizá los datos iniciales cuando cambien de proyectados a finales.</p>
+      <form id="survey-form">
+        <div id="survey-fields" class="form-grid"></div>
+        <div id="survey-calculated" class="calculated"></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button type="button" class="button secondary" data-close>Cancelar</button><button class="button primary" type="submit">Guardar datos iniciales</button></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="supervision-dialog" class="detail-dialog">
+    <div class="dialog-body">
+      <div class="dialog-heading"><div><div class="eyebrow muted">SUPERVISIÓN</div><h2>Datos de supervisión</h2></div><button type="button" class="close" data-close aria-label="Cerrar">×</button></div>
+      <p class="dialog-intro">Cada actualización conserva una copia de estos datos en el historial.</p>
+      <form id="update-form">
+        <div id="update-fields" class="form-grid"></div>
+        <div class="detail-section"><h3>Modificaciones proyectadas y reales</h3><div id="update-calculated" class="calculated"></div></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button type="button" class="button secondary" data-close>Cancelar</button><button class="button primary" type="submit">Guardar seguimiento</button></div>
+      </form>
     </div>
   </dialog>
 </body>

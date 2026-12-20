@@ -2,20 +2,22 @@ const HOJA_PQD = 'PQD_Eventos';
 const CABECERAS_PQD = ['operacion', 'fecha', 'accion', 'locacion', 'datos'];
 const ESTADOS_PQD = ['Sin iniciar', 'En preparación', 'En ejecución', 'Finalizada', 'Detenida'];
 const PROPIEDAD_LIBRO_PQD = 'PQD_SPREADSHEET_ID';
+const HOJA_CONFIG_PQD = 'PQD_Config';
+const EJECUTA_POR_DEFECTO = ['TP', 'CD', 'VH', 'AG'];
 const INICIALES_PQD = {
-  loc: ['texto', 120, true], clasificacion: ['opcion', ['S', 'D', 'T']],
-  distrito: ['texto', 40], tipo: ['opcion', ['C', 'R', 'M']],
+  loc: ['texto', 120, true], clasificacion: ['opcion', ['Simple', 'Doble', 'Triple', 'S', 'D', 'T']],
+  distrito: ['texto', 40], tipo: ['opcion', ['Corte', 'Relleno', 'Mixto', 'C', 'R', 'M']],
   superficie: ['numero'], corte: ['numero'], relleno: ['numero'], camino: ['numero'],
   datosProyecto: ['opcion', ['Proy', 'Final']], diasOperativos: ['entero'],
-  activa: ['opcion', ['SI', 'NO']], mesCertificacion: ['fecha'],
-  ejecMes: ['mes'], ejecAnio: ['anio']
+  activa: ['opcion', ['SI', 'NO']], mesCertificacion: ['fecha']
 };
 const SUPERVISION_PQD = {
   ejecuta: ['texto', 120], fechaInicio: ['fecha'], diasNoOperativos: ['entero'],
   avanceCorte: ['porcentaje'], avanceRelleno: ['porcentaje'], fechaFin: ['fecha'],
   ripioCamino: ['opcion', ['SI', 'NO']], ripioLocacion: ['opcion', ['SI', 'NO']],
   ripioInicio: ['fecha'], ripioDiasNoOperativos: ['entero'], ripioFin: ['fecha'],
-  cantera: ['texto', 200], otrosTrabajos: ['texto', 2000], observaciones: ['texto', 2000],
+  cantera: ['texto', 200], achiqueLocacion: ['opcion', ['SI', 'NO']],
+  otrosTrabajos: ['texto', 2000], observaciones: ['texto', 2000],
   salidaGuia: ['fecha'], salidaPerforador: ['fecha']
 };
 
@@ -31,7 +33,26 @@ function inicializarSeguimiento() {
     hoja.appendRow(CABECERAS_PQD);
     hoja.setFrozenRows(1);
   }
+  let config = libro.getSheetByName(HOJA_CONFIG_PQD);
+  if (!config) {
+    config = libro.insertSheet(HOJA_CONFIG_PQD);
+    config.clear();
+    config.getRange(1, 1, 1, 2).setValues([['Ejecuta', 'Uso']]);
+    config.getRange(2, 1, EJECUTA_POR_DEFECTO.length, 1).setValues(EJECUTA_POR_DEFECTO.map(function (valor) { return [valor]; }));
+    config.setFrozenRows(1);
+  }
   PropertiesService.getScriptProperties().setProperty(PROPIEDAD_LIBRO_PQD, libro.getId());
+}
+
+function leerOpcionesEjecuta_(libro) {
+  const config = libro.getSheetByName(HOJA_CONFIG_PQD);
+  if (!config || typeof config.getLastRow !== 'function') return EJECUTA_POR_DEFECTO;
+  const ultima = config.getLastRow();
+  if (ultima < 2) return EJECUTA_POR_DEFECTO;
+  const valores = config.getRange(2, 1, ultima - 1, 1).getValues()
+    .map(function (fila) { return String(fila[0] || '').trim(); })
+    .filter(function (valor) { return valor; });
+  return valores.length ? valores.filter(function (valor, indice, lista) { return lista.indexOf(valor) === indice; }) : EJECUTA_POR_DEFECTO;
 }
 
 function verificarHoja_(hoja) {
@@ -49,7 +70,19 @@ function obtenerHoja_() {
   const hoja = libro.getSheetByName(HOJA_PQD);
   if (!hoja) throw new Error('Ejecutá inicializarSeguimiento en Apps Script antes de usar la aplicación.');
   verificarHoja_(hoja);
+  garantizarConfiguracion_(libro);
   return hoja;
+}
+
+function garantizarConfiguracion_(libro) {
+  let config = libro.getSheetByName(HOJA_CONFIG_PQD);
+  if (config) return config;
+  config = libro.insertSheet(HOJA_CONFIG_PQD);
+  config.clear();
+  config.getRange(1, 1, 1, 2).setValues([['Ejecuta', 'Uso']]);
+  config.getRange(2, 1, EJECUTA_POR_DEFECTO.length, 1).setValues(EJECUTA_POR_DEFECTO.map(function (valor) { return [valor]; }));
+  config.setFrozenRows(1);
+  return config;
 }
 
 function leerEventos_(hoja) {
@@ -109,14 +142,18 @@ function responder_(datos, callback) {
 function doGet(e) {
   const parametros = (e && e.parameter) || {};
   try {
-    const eventos = leerEventos_(obtenerHoja_());
+    const hoja = obtenerHoja_();
+    const eventos = leerEventos_(hoja);
+    let ejecutaOpciones = EJECUTA_POR_DEFECTO;
+    const id = PropertiesService.getScriptProperties().getProperty(PROPIEDAD_LIBRO_PQD);
+    if (id) ejecutaOpciones = leerOpcionesEjecuta_(SpreadsheetApp.openById(id));
     if (parametros.operacion) {
       const evento = eventos.find(function (item) { return item.operacion === parametros.operacion; });
       return responder_({ ok: true, resultado: evento ? {
         ok: evento.accion !== 'error', mensaje: evento.datos.mensaje || '', locacion: evento.locacion
       } : null }, parametros.callback);
     }
-    return responder_({ ok: true, locaciones: reconstruir_(eventos) }, parametros.callback);
+    return responder_({ ok: true, locaciones: reconstruir_(eventos), ejecutaOpciones: ejecutaOpciones }, parametros.callback);
   } catch (error) {
     return responder_({ ok: false, error: String(error.message || error) }, parametros.callback);
   }
@@ -144,7 +181,13 @@ function validarCampos_(datos, esquema) {
       resultado[clave] = texto_(valor, clave, Boolean(regla[2]), regla[1]);
     } else if (regla[0] === 'opcion') {
       if (regla[1].indexOf(valor) === -1) throw new Error('Valor no válido en ' + clave + '.');
-      resultado[clave] = valor;
+      if (clave === 'clasificacion') {
+        resultado[clave] = { S: 'Simple', D: 'Doble', T: 'Triple' }[valor] || valor;
+      } else if (clave === 'tipo') {
+        resultado[clave] = { C: 'Corte', R: 'Relleno', M: 'Mixto' }[valor] || valor;
+      } else {
+        resultado[clave] = valor;
+      }
     } else if (regla[0] === 'fecha') {
       if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) throw new Error('Fecha no válida en ' + clave + '.');
       const fecha = new Date(valor + 'T00:00:00Z');
@@ -171,7 +214,13 @@ function validarOperacion_(solicitud, eventos) {
     const actual = reconstruir_(eventos).find(function (item) { return item.id === solicitud.locacion; });
     if (!actual) throw new Error('La locación no existe.');
     if (actual.version !== solicitud.version) throw new Error('La locación cambió mientras la editabas. Actualizá los datos y volvé a intentar.');
-    return validarCampos_(datos, solicitud.accion === 'topografia_carga' ? INICIALES_PQD : SUPERVISION_PQD);
+    const resultado = validarCampos_(datos, solicitud.accion === 'topografia_carga' ? INICIALES_PQD : SUPERVISION_PQD);
+    if (solicitud.accion === 'supervision_carga' && resultado.ejecuta) {
+      const id = PropertiesService.getScriptProperties().getProperty(PROPIEDAD_LIBRO_PQD);
+      const opciones = id ? leerOpcionesEjecuta_(SpreadsheetApp.openById(id)) : EJECUTA_POR_DEFECTO;
+      if (opciones.indexOf(resultado.ejecuta) === -1) throw new Error('Seleccioná un ejecutor válido en la hoja PQD_Config.');
+    }
+    return resultado;
   }
   if (solicitud.accion === 'crear') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datos.fechaRelevamiento || '')) throw new Error('Ingresá una fecha de relevamiento válida.');

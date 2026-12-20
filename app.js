@@ -2,12 +2,12 @@
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsR8TwN34n-Vttf68-Ci6aT_5iTIrNuRmqCwnkwFRORn9kZYMwlpB0L29soKGxehJdZw/exec';
 const $ = (selector) => document.querySelector(selector);
-const state = { locaciones: [], selectedId: null, connected: false, connecting: true, busy: false };
+const state = { locaciones: [], selectedId: null, ejecutaOpciones: ['TP', 'CD', 'VH', 'AG'], connected: false, connecting: true, busy: false };
 const initialFields = [
   { key: 'loc', label: 'Locación', required: true },
-  { key: 'clasificacion', label: 'Loc S/D/T', options: ['S', 'D', 'T'] },
+  { key: 'clasificacion', label: 'Clasificación', options: ['Simple', 'Doble', 'Triple'] },
   { key: 'distrito', label: 'Dto.' },
-  { key: 'tipo', label: 'Tipo C/R/M', options: ['C', 'R', 'M'] },
+  { key: 'tipo', label: 'Tipo de locación', options: ['Corte', 'Relleno', 'Mixto'] },
   { key: 'superficie', label: 'Superficie locación (m²)', type: 'number' },
   { key: 'corte', label: 'Corte, volumen (m³)', type: 'number' },
   { key: 'relleno', label: 'Relleno, volumen (m³)', type: 'number' },
@@ -15,13 +15,11 @@ const initialFields = [
   { key: 'datosProyecto', label: 'Datos Proy / Final', options: ['Proy', 'Final'] },
   { key: 'diasOperativos', label: 'Construcción: días operativos', type: 'integer' },
   { key: 'activa', label: 'Locación activa', options: ['SI', 'NO'] },
-  { key: 'mesCertificacion', label: 'Mes cert. (fecha)', type: 'date' },
-  { key: 'ejecMes', label: 'Ejec. mes', type: 'month-number' },
-  { key: 'ejecAnio', label: 'Ejec. año (como en la hoja)', type: 'year-number' }
+  { key: 'mesCertificacion', label: 'Fecha de certificación', type: 'date' }
 ];
 const supervisionFields = [
   { group: 'Construcción de locación' },
-  { key: 'ejecuta', label: 'Ejecuta', placeholder: 'Ej. TP, CD, VH o AG' },
+  { key: 'ejecuta', label: 'Ejecuta', options: ['TP', 'CD', 'VH', 'AG'] },
   { key: 'fechaInicio', label: 'Locación: fecha de inicio', type: 'date' },
   { key: 'diasNoOperativos', label: 'Días no operativos', type: 'integer' },
   { key: 'avanceCorte', label: 'Avance corte (%)', type: 'percent' },
@@ -35,6 +33,7 @@ const supervisionFields = [
   { key: 'ripioFin', label: 'Ripio: fecha de fin', type: 'date' },
   { key: 'cantera', label: 'Cantera / lugar de retiro' },
   { group: 'Otros trabajos y limpiezas' },
+  { key: 'achiqueLocacion', label: 'Achique de locación', options: ['SI', 'NO'] },
   { key: 'otrosTrabajos', label: 'Otros trabajos', type: 'textarea' },
   { key: 'observaciones', label: 'Observaciones', type: 'textarea' },
   { key: 'salidaGuia', label: 'Salida equipo guía (fecha)', type: 'date' },
@@ -80,8 +79,20 @@ function buildFields(fields) {
       const max = !number && type === 'text' ? ` maxlength="${field.key === 'distrito' ? 40 : field.key === 'cantera' ? 200 : 120}"` : '';
       control = `<input name="${name}" type="${type}"${range}${max}${required}${placeholder}>`;
     }
+
     return `<label${field.type === 'textarea' ? ' class="full"' : ''}>${label}${field.required ? ' *' : ''}${control}</label>`;
   }).join('');
+}
+
+function configureEjecutaField() {
+  const field = supervisionFields.find((item) => item.key === 'ejecuta');
+  if (field) field.options = [...state.ejecutaOpciones];
+  const container = $('#update-fields');
+  if (container) container.innerHTML = buildFields(supervisionFields);
+  if (state.selectedId) {
+    const item = state.locaciones.find((location) => location.id === state.selectedId);
+    if (item) setFormValues($('#update-form'), supervisionFields, item.supervision);
+  }
 }
 
 function setFormValues(form, fields, values) {
@@ -129,7 +140,7 @@ function calculated(initial, supervision) {
 function renderCalculated(container, initial, supervision, includeDates) {
   const values = calculated(initial, supervision);
   let html = `<strong>Calculado según la hoja CARGA</strong><span>Ripio camino: ${escapeHtml(display(values.ripioCamino))} m³</span><span>Ripio locación: ${escapeHtml(display(values.ripioLocacion))} m³</span>`;
-  if (includeDates) html += `<span>Fecha fin estimada: ${escapeHtml(formatDate(values.fechaEstimada))}</span><span>Dif. días real / proy.: ${escapeHtml(display(values.diferencia))}</span>`;
+  if (includeDates) html += `<span>Fecha fin estimada: ${escapeHtml(formatDate(values.fechaEstimada))}</span><span>Días real / proyectado: ${escapeHtml(display(values.diferencia))}</span>`;
   container.innerHTML = html;
 }
 
@@ -337,6 +348,10 @@ async function refresh(showSuccess = false) {
       throw new Error('El servicio no tiene la versión compatible con la hoja CARGA. Actualizá la implementación de Apps Script.');
     }
     state.locaciones = result.locaciones;
+    if (Array.isArray(result.ejecutaOpciones) && result.ejecutaOpciones.length) {
+      state.ejecutaOpciones = result.ejecutaOpciones;
+    }
+    configureEjecutaField();
     setConnected(true);
     render();
     showNotice(showSuccess ? 'La información está actualizada.' : '');
@@ -407,6 +422,7 @@ function showDetail(id) {
     const previous = [['Proyecto', item.anterior.proyecto], ['Ubicación', item.anterior.ubicacion], ['Coordenadas', item.anterior.coordenadas], ['Topógrafo', item.anterior.topografo], ['Fecha de relevamiento', formatDate(item.anterior.fechaRelevamiento)], ['Observaciones', item.anterior.observaciones]];
     $('#legacy-fields').innerHTML = previous.map(([label, value]) => `<div><span>${escapeHtml(label)}</span>${escapeHtml(display(value))}</div>`).join('');
   }
+  configureEjecutaField();
   setFormValues($('#survey-form'), initialFields, item.inicial);
   setFormValues($('#update-form'), supervisionFields, item.supervision);
   updateCalculations();
@@ -470,7 +486,7 @@ async function updateLocation(event, fields, action) {
   }
   try {
     await saveOperation({ operacion: crypto.randomUUID(), accion: action, locacion: item.id, version: item.version, datos: formValues(form, fields) });
-    $('#detail-dialog').close();
+    form.closest('dialog')?.close();
     if (await refresh()) showNotice('Los cambios se registraron correctamente.');
     else showNotice('Los cambios se guardaron, pero no se pudo actualizar la lista. Volvé a intentar la actualización.', true);
   } catch (error) {
@@ -479,6 +495,8 @@ async function updateLocation(event, fields, action) {
 }
 $('#survey-form').addEventListener('submit', (event) => updateLocation(event, initialFields, 'topografia_carga'));
 $('#update-form').addEventListener('submit', (event) => updateLocation(event, supervisionFields, 'supervision_carga'));
+$('#open-survey').addEventListener('click', () => $('#survey-dialog').showModal());
+$('#open-supervision').addEventListener('click', () => $('#supervision-dialog').showModal());
 $('#refresh').addEventListener('click', () => refresh(true));
 $('#cert-mode').addEventListener('change', () => {
   updateCertificationControls();

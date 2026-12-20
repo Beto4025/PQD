@@ -6,6 +6,7 @@ const path = require('node:path');
 
 function setup() {
   const rows = [];
+  const sheets = {};
   const sheet = {
     appendRow(row) { rows.push([...row]); },
     getLastRow() { return rows.length; },
@@ -13,13 +14,37 @@ function setup() {
     getRange(row, column, height, width) {
       return { getValues: () => rows.slice(row - 1, row - 1 + height).map((value) => value.slice(column - 1, column - 1 + width)) };
     },
-    setFrozenRows() {}
+    setFrozenRows() {},
+    clear() { rows.length = 0; },
+    getName() { return 'PQD_Eventos'; }
   };
-  let exists = false;
+  sheets['PQD_Eventos'] = sheet;
+  let eventExists = false;
   const book = {
     getId() { return 'spreadsheet-id'; },
-    getSheetByName() { return exists ? sheet : null; },
-    insertSheet() { exists = true; return sheet; }
+    getSheetByName(name) {
+      if (name === 'PQD_Eventos') return eventExists ? sheet : null;
+      return sheets[name] || null;
+    },
+    insertSheet(name) {
+      if (name === 'PQD_Eventos') { eventExists = true; return sheet; }
+      const configRows = [];
+      const config = {
+        appendRow(row) { configRows.push([...row]); },
+        getLastRow() { return configRows.length; },
+        getLastColumn() { return configRows[0]?.length || 0; },
+        getRange(row, column, height, width) {
+          return {
+            getValues: () => configRows.slice(row - 1, row - 1 + height).map((value) => value.slice(column - 1, column - 1 + width)),
+            setValues(values) { values.forEach((value, index) => { configRows[row - 1 + index] = [...value]; }); }
+          };
+        },
+        clear() { configRows.length = 0; },
+        setFrozenRows() {}
+      };
+      sheets[name] = config;
+      return config;
+    }
   };
   let locked = false;
   const properties = {};
@@ -114,20 +139,22 @@ test('guarda y actualiza datos de CARGA por sector sin perder valores ni histori
   const { context, post, get } = setup();
   context.inicializarSeguimiento();
   post({ operacion: createId, accion: 'crear_carga', datos: {
-    loc: 'PZ-1', clasificacion: 'S', distrito: '3', tipo: 'C', superficie: 8836,
+    loc: 'PZ-1', clasificacion: 'Simple', distrito: '3', tipo: 'Corte', superficie: 8836,
     corte: 33210, camino: 245, datosProyecto: 'Proy', diasOperativos: 31,
-    activa: 'SI', mesCertificacion: '2020-01-01', ejecMes: 1, ejecAnio: 20
+    activa: 'SI', mesCertificacion: '2020-01-01'
   } });
   post({ operacion: updateId, accion: 'supervision_carga', locacion: createId, version: 1, datos: {
     ejecuta: 'TP', fechaInicio: '2020-01-01', diasNoOperativos: 13,
-    avanceCorte: 50, avanceRelleno: 0, ripioCamino: 'SI', cantera: '3024'
+    avanceCorte: 50, avanceRelleno: 0, ripioCamino: 'SI', achiqueLocacion: 'SI', cantera: '3024'
   } });
   const item = get().locaciones[0];
-  assert.equal(item.inicial.ejecAnio, 20);
+  assert.equal(item.inicial.clasificacion, 'Simple');
+  assert.equal(item.inicial.tipo, 'Corte');
   assert.equal(item.inicial.relleno, null);
   assert.equal(item.supervision.avanceCorte, 50);
   assert.equal(item.supervision.avanceRelleno, 0);
   assert.equal(item.supervision.cantera, '3024');
+  assert.equal(item.supervision.achiqueLocacion, 'SI');
   assert.equal(item.historial[0].sector, 'Supervisión');
   assert.equal(item.historial[0].datos.diasNoOperativos, 13);
   post({ operacion: conflictId, accion: 'topografia_carga', locacion: createId, version: 2, datos: {
