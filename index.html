@@ -26,7 +26,7 @@
     <main id="panel" class="main">
       <header class="topbar">
         <div class="breadcrumb">ESPACIO DE TRABAJO <span>/</span> <strong>LOCACIONES</strong></div>
-        <button class="connection-button" id="open-settings" type="button"><span id="connection-dot" class="dot"></span><span id="connection-label">Configurar conexión</span> <span>⚙</span></button>
+        <div class="connection-button" role="status"><span id="connection-dot" class="dot"></span><span id="connection-label">Conectando...</span></div>
       </header>
 
       <section class="content">
@@ -59,18 +59,6 @@
       </section>
     </main>
   </div>
-
-  <dialog id="settings-dialog">
-    <form id="settings-form" class="dialog-body">
-      <div class="dialog-heading"><div><div class="eyebrow muted">CONFIGURACIÓN</div><h2>Conectar Google Sheets</h2></div><button type="button" class="close" data-close aria-label="Cerrar">×</button></div>
-      <p class="dialog-intro">Pegá la URL de la aplicación web de Apps Script para conectar este navegador con la planilla.</p>
-      <div class="warning"><strong>Importante:</strong> esta primera versión no autentica usuarios. Cualquier persona con la URL del servicio podrá leer y modificar los datos. No la uses para información sensible.</div>
-      <label>URL de Apps Script <input name="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" required></label>
-      <p class="field-help">La URL se guarda solo en este navegador. Consultá las instrucciones de configuración del repositorio.</p>
-      <p class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" class="button secondary" data-close>Cancelar</button><button type="submit" class="button primary">Guardar y conectar</button></div>
-    </form>
-  </dialog>
 
   <dialog id="create-dialog">
     <form id="create-form" class="dialog-body">

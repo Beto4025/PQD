@@ -1,8 +1,8 @@
 'use strict';
 
-const STORAGE_KEY = 'pqd.appsScriptUrl';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsR8TwN34n-Vttf68-Ci6aT_5iTIrNuRmqCwnkwFRORn9kZYMwlpB0L29soKGxehJdZw/exec';
 const $ = (selector) => document.querySelector(selector);
-const state = { url: localStorage.getItem(STORAGE_KEY) || '', locaciones: [], selectedId: null, connected: false, busy: false };
+const state = { locaciones: [], selectedId: null, connected: false, connecting: true, busy: false };
 const initialFields = [
   { key: 'loc', label: 'Locación', required: true },
   { key: 'clasificacion', label: 'Loc S/D/T', options: ['S', 'D', 'T'] },
@@ -142,18 +142,15 @@ function showNotice(message, error = false) {
 
 function setConnected(connected) {
   state.connected = connected;
+  state.connecting = false;
   $('#connection-dot').classList.toggle('connected', connected);
-  $('#connection-label').textContent = connected ? 'Planilla conectada' : 'Configurar conexión';
+  $('#connection-label').textContent = connected ? 'Planilla conectada' : 'Sin conexión';
 }
 
 function jsonp(params = {}) {
   return new Promise((resolve, reject) => {
-    if (!state.url) {
-      reject(new Error('Configurá primero la conexión con Google Sheets.'));
-      return;
-    }
     const callback = `pqdCallback_${crypto.randomUUID().replace(/-/g, '_')}`;
-    const url = new URL(state.url);
+    const url = new URL(APPS_SCRIPT_URL);
     Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
     url.searchParams.set('callback', callback);
     const script = document.createElement('script');
@@ -170,7 +167,7 @@ function jsonp(params = {}) {
     };
     script.onerror = () => {
       cleanup();
-      reject(new Error('No se pudo conectar con Apps Script. Revisá la URL, la implementación y el acceso público.'));
+      reject(new Error('No se pudo conectar con Apps Script. Revisá tu conexión o contactá al administrador.'));
     };
     timer = setTimeout(() => {
       cleanup();
@@ -216,8 +213,8 @@ function render() {
   }).join('');
   $('#empty').hidden = shown.length > 0;
   if (!state.connected) {
-    $('#empty-title').textContent = 'Conectá tu planilla para comenzar';
-    $('#empty-text').textContent = 'Configurá la URL de Apps Script para consultar y registrar locaciones.';
+    $('#empty-title').textContent = state.connecting ? 'Conectando con la planilla' : 'No se pudo conectar con la planilla';
+    $('#empty-text').textContent = state.connecting ? 'Estamos cargando las locaciones.' : 'Revisá tu conexión y pulsá Actualizar para volver a intentar.';
   } else if (search || filter) {
     $('#empty-title').textContent = 'No encontramos resultados';
     $('#empty-text').textContent = 'Probá con otra búsqueda o cambiá el filtro.';
@@ -228,11 +225,6 @@ function render() {
 }
 
 async function refresh(showSuccess = false) {
-  if (!state.url) {
-    setConnected(false);
-    render();
-    return false;
-  }
   try {
     const result = await jsonp();
     if (!Array.isArray(result.locaciones) || result.locaciones.some((item) => !item.inicial || !item.supervision)) {
@@ -253,13 +245,13 @@ async function refresh(showSuccess = false) {
 }
 
 async function saveOperation(operation) {
-  if (!state.connected || state.busy) throw new Error('Conectá la planilla antes de guardar.');
+  if (!state.connected || state.busy) throw new Error('No hay conexión con la planilla. Actualizá la página antes de guardar.');
   state.busy = true;
   document.querySelectorAll('dialog button').forEach((button) => { button.disabled = true; });
   let attempted = false;
   try {
     attempted = true;
-    await fetch(state.url, {
+    await fetch(APPS_SCRIPT_URL, {
       method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(operation)
     });
@@ -335,33 +327,9 @@ $('#create-fields').innerHTML = buildFields(initialFields);
 $('#survey-fields').innerHTML = buildFields(initialFields);
 $('#update-fields').innerHTML = buildFields(supervisionFields);
 ['#create-form', '#survey-form', '#update-form'].forEach((selector) => $(selector).addEventListener('input', updateCalculations));
-$('#open-settings').addEventListener('click', () => {
-  $('#settings-form').elements.url.value = state.url;
-  showFormError($('#settings-form'), '');
-  $('#settings-dialog').showModal();
-});
-$('#settings-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const value = form.elements.url.value.trim();
-  let url;
-  try {
-    url = new URL(value);
-    if (url.protocol !== 'https:' || url.hostname !== 'script.google.com' || !/^\/macros\/s\/[^/]+\/exec$/.test(url.pathname) || url.search || url.hash) {
-      throw new Error('Ingresá una URL de implementación válida: https://script.google.com/macros/s/.../exec');
-    }
-  } catch (error) {
-    showFormError(form, error.message);
-    return;
-  }
-  state.url = url.toString();
-  localStorage.setItem(STORAGE_KEY, state.url);
-  $('#settings-dialog').close();
-  await refresh(true);
-});
 $('#new-location').addEventListener('click', () => {
   if (!state.connected) {
-    showNotice('Conectá Google Sheets antes de registrar una locación.', true);
+    showNotice('No hay conexión con la planilla. Pulsá Actualizar antes de registrar una locación.', true);
     return;
   }
   setFormValues($('#create-form'), initialFields, {});
