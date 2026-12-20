@@ -7,7 +7,7 @@
   <title>Seguimiento de locaciones | PQD</title>
   <link rel="stylesheet" href="styles.css?v=4">
   <script src="certification.js?v=4" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
   <div class="app">
@@ -93,7 +93,7 @@
               <div><span>SUPERFICIE DE LOCACIÓN</span><strong id="gravel-surface">—</strong><small>m² · <span id="gravel-count">—</span> con datos</small></div>
               <div><span>RIPIO ESTIMADO</span><strong id="gravel-volume">—</strong><small>m³ · superficie × 0,10 m</small></div>
             </div>
-            <p class="period-help">La cantera y el estado de ripio figuran por locación en el listado.</p>
+            <p class="period-help">El listado incluye el estado y volumen estimado de ripio de camino, y la cantera o lugar de retiro registrado para cada locación.</p>
           </article>
           <article class="insight-card">
             <div class="insight-heading"><div><div class="eyebrow muted">COMPARACIÓN POR LOCACIÓN</div><h2>Volúmenes de corte y relleno</h2></div></div>
@@ -110,7 +110,7 @@
             <label class="select-wrap"><span class="sr-only">Filtrar por construcción</span><select id="state-filter"><option value="">Toda construcción</option><option value="sin-inicio">Sin fecha de inicio</option><option value="en-curso">En construcción</option><option value="finalizada">Construcción finalizada</option></select></label>
           </div>
           <div class="table-wrap">
-            <table><thead><tr><th>N.º</th><th>LOCACIÓN</th><th>DTO. / TIPO</th><th>CERTIFICACIÓN</th><th>CONSTRUCCIÓN</th><th>AVANCE CORTE / RELLENO</th><th>RIPIO LOCACIÓN</th><th>CANTERA / EXTRACCIÓN</th><th>ÚLTIMA ACTUALIZACIÓN</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="location-list"></tbody></table>
+            <table><thead><tr><th>N.º</th><th>LOCACIÓN</th><th>DTO. / TIPO</th><th>CERTIFICACIÓN</th><th>CONSTRUCCIÓN</th><th>AVANCE CORTE / RELLENO</th><th>RIPIO LOCACIÓN</th><th>RIPIO CAMINO</th><th>CANTERA / LUGAR DE RETIRO</th><th>ÚLTIMA ACTUALIZACIÓN</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="location-list"></tbody></table>
             <div id="empty" class="empty" hidden><div class="empty-icon">⌖</div><h3 id="empty-title">Todavía no hay locaciones</h3><p id="empty-text">Topografía puede registrar la primera locación para comenzar.</p></div>
           </div>
         </section>

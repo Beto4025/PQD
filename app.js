@@ -33,7 +33,7 @@ const supervisionFields = [
   { key: 'ripioInicio', label: 'Ripio: fecha de inicio', type: 'date' },
   { key: 'ripioDiasNoOperativos', label: 'Ripio: días no operativos', type: 'integer' },
   { key: 'ripioFin', label: 'Ripio: fecha de fin', type: 'date' },
-  { key: 'cantera', label: 'Cantera n.º / nombre' },
+  { key: 'cantera', label: 'Cantera / lugar de retiro' },
   { group: 'Otros trabajos y limpiezas' },
   { key: 'otrosTrabajos', label: 'Otros trabajos', type: 'textarea' },
   { key: 'observaciones', label: 'Observaciones', type: 'textarea' },
@@ -299,6 +299,7 @@ function render() {
     const status = constructionStatus(item);
     const cut = item.supervision.avanceCorte;
     const fill = item.supervision.avanceRelleno;
+    const gravel = calculated(item.inicial, item.supervision);
     return `<tr>
       <td>${all.findIndex((location) => location.id === item.id) + 1}</td>
       <td><span class="location-name">${escapeHtml(item.inicial.loc)}</span><span class="location-project">${escapeHtml(item.supervision.ejecuta || 'Ejecutor sin informar')}</span></td>
@@ -306,7 +307,8 @@ function render() {
       <td>${escapeHtml(formatDate(item.inicial.mesCertificacion))}</td>
       <td><span class="badge ${escapeHtml(status.id)}">${escapeHtml(status.label)}</span></td>
       <td>${escapeHtml(display(cut))}${cut == null ? '' : '%'} / ${escapeHtml(display(fill))}${fill == null ? '' : '%'}</td>
-      <td>${escapeHtml(display(item.supervision.ripioLocacion))}<span class="location-project"> · ${escapeHtml(display(item.inicial.superficie))} m² de locación · ${escapeHtml(display(calculated(item.inicial, item.supervision).ripioLocacion))} m³ estimados</span></td>
+      <td>${escapeHtml(display(item.supervision.ripioLocacion))}<span class="location-project"> · ${escapeHtml(display(item.inicial.superficie))} m² de locación · ${escapeHtml(display(gravel.ripioLocacion))} m³ estimados</span></td>
+      <td>${escapeHtml(display(item.supervision.ripioCamino))}<span class="location-project"> · ${escapeHtml(display(item.inicial.camino))} m de camino · ${escapeHtml(display(gravel.ripioCamino))} m³ estimados</span></td>
       <td>${escapeHtml(display(item.supervision.cantera))}</td>
       <td>${escapeHtml(formatDate(item.actualizada))}</td>
       <td><button class="table-action" type="button" data-id="${escapeHtml(item.id)}" aria-label="Ver detalle de ${escapeHtml(item.inicial.loc)}">Ver detalle →</button></td>
