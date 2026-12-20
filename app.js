@@ -184,27 +184,91 @@ function constructionStatus(item) {
   return { id: 'sin-inicio', label: 'Sin fecha de inicio' };
 }
 
+function updateCertificationControls() {
+  const mode = $('#cert-mode').value;
+  $('#cert-month-fields').hidden = mode !== 'month';
+  $('#cert-range-fields').hidden = mode !== 'range';
+}
+
+function updateCertificationYears(list) {
+  const select = $('#cert-year');
+  const selected = select.value;
+  const years = new Set(list.map((item) => item.inicial.mesCertificacion || '').filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).map((date) => date.slice(0, 4)));
+  if (selected) years.add(selected);
+  select.innerHTML = '<option value="">Todos los años</option>' +
+    [...years].sort().reverse().map((year) => `<option value="${escapeHtml(year)}">${escapeHtml(year)}</option>`).join('');
+  select.value = selected;
+}
+
+function certificationPeriod(list) {
+  return Certification.period(list, {
+    mode: $('#cert-mode').value, year: $('#cert-year').value, month: $('#cert-month').value,
+    from: $('#cert-from').value, to: $('#cert-to').value
+  });
+}
+
+function renderCertification(list, period) {
+  const error = $('#cert-error');
+  error.hidden = !period.invalid;
+  error.textContent = period.invalid ? 'La fecha «Desde» no puede ser posterior a «Hasta».' : '';
+  const ready = state.connected && !period.invalid;
+  const missing = list.filter((item) => !item.inicial.mesCertificacion).length;
+  if (!state.connected) {
+    $('#cert-caption').textContent = state.connecting ? 'Cargando información de certificación...' : 'No se pudo cargar la información de certificación.';
+  } else if (period.invalid) {
+    $('#cert-caption').textContent = 'Corregí el intervalo para ver los resultados.';
+  } else {
+    $('#cert-caption').textContent = `${period.filtered.length} locaciones en el período · ${missing} sin fecha de certificación en total`;
+  }
+  const totals = Certification.totals(period.filtered);
+  ['superficie', 'corte', 'relleno', 'camino'].forEach((field) => {
+    $('#sum-' + field).textContent = ready ? display(totals[field].sum) : '—';
+    $('#count-' + field).textContent = ready ? totals[field].count : '—';
+  });
+  const counts = Certification.monthly(period.chart);
+  const chart = $('#cert-chart');
+  if (!ready || !counts.length) {
+    chart.innerHTML = `<p class="history-empty">${!ready ? 'No hay información disponible.' : 'No hay fechas de certificación para mostrar en este período.'}</p>`;
+    return;
+  }
+  const max = Math.max(...counts.map(([, count]) => count));
+  const selected = $('#cert-mode').value === 'month' && $('#cert-year').value && $('#cert-month').value
+    ? `${$('#cert-year').value}-${$('#cert-month').value}` : '';
+  chart.innerHTML = counts.map(([month, count]) => {
+    const label = new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`));
+    return `<button type="button" class="chart-row${month === selected ? ' selected' : ''}" data-month="${escapeHtml(month)}" aria-pressed="${month === selected}" aria-label="${escapeHtml(label)}: ${count} locaciones">
+      <span class="chart-label">${escapeHtml(label)}</span><span class="chart-track"><span class="chart-fill" style="width:${Math.max(4, count / max * 100)}%"></span></span><strong>${count}</strong>
+    </button>`;
+  }).join('');
+}
+
 function render() {
-  const list = state.locaciones;
+  const all = state.locaciones;
+  updateCertificationYears(all);
+  const period = certificationPeriod(all);
+  const list = period.filtered;
+  renderCertification(all, period);
   const search = $('#search').value.trim().toLocaleLowerCase('es');
   const filter = $('#state-filter').value;
   const shown = list.filter((item) =>
     (!filter || constructionStatus(item).id === filter) &&
     [item.inicial.loc, item.inicial.distrito, item.supervision.ejecuta].some((value) => String(value || '').toLocaleLowerCase('es').includes(search))
   ).sort((a, b) => b.actualizada.localeCompare(a.actualizada));
-  $('#metric-total').textContent = state.connected ? list.length : '—';
-  $('#metric-progress').textContent = state.connected ? list.filter((item) => constructionStatus(item).id === 'en-curso').length : '—';
-  $('#metric-done').textContent = state.connected ? list.filter((item) => constructionStatus(item).id === 'finalizada').length : '—';
-  $('#metric-ripio').textContent = state.connected ? list.filter((item) => item.supervision.ripioFin).length : '—';
+  const ready = state.connected && !period.invalid;
+  $('#metric-total').textContent = ready ? list.length : '—';
+  $('#metric-progress').textContent = ready ? list.filter((item) => constructionStatus(item).id === 'en-curso').length : '—';
+  $('#metric-done').textContent = ready ? list.filter((item) => constructionStatus(item).id === 'finalizada').length : '—';
+  $('#metric-ripio').textContent = ready ? list.filter((item) => item.supervision.ripioFin).length : '—';
   $('#count').textContent = shown.length;
   $('#location-list').innerHTML = shown.map((item) => {
     const status = constructionStatus(item);
     const cut = item.supervision.avanceCorte;
     const fill = item.supervision.avanceRelleno;
     return `<tr>
-      <td>${list.findIndex((location) => location.id === item.id) + 1}</td>
+      <td>${all.findIndex((location) => location.id === item.id) + 1}</td>
       <td><span class="location-name">${escapeHtml(item.inicial.loc)}</span><span class="location-project">${escapeHtml(item.supervision.ejecuta || 'Ejecutor sin informar')}</span></td>
       <td>${escapeHtml(display(item.inicial.distrito))} / ${escapeHtml(display(item.inicial.tipo))}</td>
+      <td>${escapeHtml(formatDate(item.inicial.mesCertificacion))}</td>
       <td><span class="badge ${escapeHtml(status.id)}">${escapeHtml(status.label)}</span></td>
       <td>${escapeHtml(display(cut))}${cut == null ? '' : '%'} / ${escapeHtml(display(fill))}${fill == null ? '' : '%'}</td>
       <td>${escapeHtml(formatDate(item.actualizada))}</td>
@@ -215,7 +279,10 @@ function render() {
   if (!state.connected) {
     $('#empty-title').textContent = state.connecting ? 'Conectando con la planilla' : 'No se pudo conectar con la planilla';
     $('#empty-text').textContent = state.connecting ? 'Estamos cargando las locaciones.' : 'Revisá tu conexión y pulsá Actualizar para volver a intentar.';
-  } else if (search || filter) {
+  } else if (period.invalid) {
+    $('#empty-title').textContent = 'El intervalo de fechas no es válido';
+    $('#empty-text').textContent = 'Corregí las fechas de certificación para ver las locaciones.';
+  } else if (search || filter || $('#cert-mode').value !== 'all') {
     $('#empty-title').textContent = 'No encontramos resultados';
     $('#empty-text').textContent = 'Probá con otra búsqueda o cambiá el filtro.';
   } else {
@@ -374,6 +441,27 @@ async function updateLocation(event, fields, action) {
 $('#survey-form').addEventListener('submit', (event) => updateLocation(event, initialFields, 'topografia_carga'));
 $('#update-form').addEventListener('submit', (event) => updateLocation(event, supervisionFields, 'supervision_carga'));
 $('#refresh').addEventListener('click', () => refresh(true));
+$('#cert-mode').addEventListener('change', () => {
+  updateCertificationControls();
+  render();
+});
+['#cert-year', '#cert-month', '#cert-from', '#cert-to'].forEach((selector) => $(selector).addEventListener('change', render));
+$('#cert-reset').addEventListener('click', () => {
+  ['#cert-year', '#cert-month', '#cert-from', '#cert-to'].forEach((selector) => { $(selector).value = ''; });
+  $('#cert-mode').value = 'all';
+  updateCertificationControls();
+  render();
+});
+$('#cert-chart').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-month]');
+  if (!button) return;
+  const [year, month] = button.dataset.month.split('-');
+  $('#cert-mode').value = 'month';
+  $('#cert-year').value = year;
+  $('#cert-month').value = month;
+  updateCertificationControls();
+  render();
+});
 $('#search').addEventListener('input', render);
 $('#state-filter').addEventListener('change', render);
 document.querySelectorAll('dialog').forEach((dialog) => {

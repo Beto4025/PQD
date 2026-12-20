@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7f6">
   <title>Seguimiento de locaciones | PQD</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="certification.js?v=3" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
   <div class="app">
@@ -37,12 +38,51 @@
 
         <div id="notice" class="notice" role="status" hidden></div>
 
+        <section class="period-panel" aria-labelledby="cert-heading">
+          <div class="period-heading">
+            <div><div class="eyebrow muted">ANÁLISIS DE CERTIFICACIÓN</div><h2 id="cert-heading">Panel por período</h2><p>Filtrá los indicadores y el listado por la fecha de certificación.</p></div>
+            <button type="button" class="button secondary" id="cert-reset">Limpiar período</button>
+          </div>
+          <div class="period-controls">
+            <label>Período<select id="cert-mode"><option value="all">Todas las locaciones</option><option value="month">Mes y año</option><option value="range">Entre fechas</option><option value="undated">Sin fecha de certificación</option></select></label>
+            <div id="cert-month-fields" class="period-fields" hidden>
+              <label>Año<select id="cert-year"><option value="">Todos los años</option></select></label>
+              <label>Mes<select id="cert-month"><option value="">Todos los meses</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></label>
+            </div>
+            <div id="cert-range-fields" class="period-fields" hidden>
+              <label>Desde<input id="cert-from" type="date"></label>
+              <label>Hasta<input id="cert-to" type="date"></label>
+            </div>
+          </div>
+          <p id="cert-error" class="period-error" role="alert" hidden></p>
+          <p class="period-help">Se utiliza la fecha exacta de «Mes cert.»; el intervalo incluye ambos extremos.</p>
+          <p id="cert-caption" class="period-caption" role="status">Cargando información de certificación...</p>
+        </section>
+
         <div class="metrics" aria-label="Resumen de locaciones">
           <article class="metric"><div class="metric-top">TOTAL DE LOCACIONES <span class="metric-icon neutral">▦</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-caption">Registradas por topografía</div></article>
           <article class="metric"><div class="metric-top">EN CONSTRUCCIÓN <span class="metric-icon blue">↗</span></div><div class="metric-value" id="metric-progress">—</div><div class="metric-caption">Con inicio y sin fecha de fin</div></article>
           <article class="metric"><div class="metric-top">CONSTRUCCIÓN FINALIZADA <span class="metric-icon green">✓</span></div><div class="metric-value" id="metric-done">—</div><div class="metric-caption">Con fecha de fin registrada</div></article>
           <article class="metric"><div class="metric-top">RIPIO FINALIZADO <span class="metric-icon amber">◷</span></div><div class="metric-value" id="metric-ripio">—</div><div class="metric-caption">Con fecha de fin registrada</div></article>
         </div>
+
+        <section class="insights" aria-label="Análisis del período">
+          <article class="insight-card">
+            <div class="insight-heading"><div><div class="eyebrow muted">MAGNITUDES DEL PERÍODO</div><h2>Datos de locaciones</h2></div></div>
+            <p class="insight-description">Sumas de los valores informados, tanto proyectados como finales.</p>
+            <div class="volume-grid">
+              <div><span>SUPERFICIE</span><strong id="sum-superficie">—</strong><small>m² · <span id="count-superficie">—</span> con datos</small></div>
+              <div><span>CORTE</span><strong id="sum-corte">—</strong><small>m³ · <span id="count-corte">—</span> con datos</small></div>
+              <div><span>RELLENO</span><strong id="sum-relleno">—</strong><small>m³ · <span id="count-relleno">—</span> con datos</small></div>
+              <div><span>CAMINO</span><strong id="sum-camino">—</strong><small>m · <span id="count-camino">—</span> con datos</small></div>
+            </div>
+          </article>
+          <article class="insight-card">
+            <div class="insight-heading"><div><div class="eyebrow muted">EVOLUCIÓN</div><h2>Certificaciones por mes</h2></div></div>
+            <p class="insight-description">Seleccioná un mes para ver sus locaciones.</p>
+            <div id="cert-chart" class="cert-chart" aria-label="Cantidad de locaciones por mes de certificación"></div>
+          </article>
+        </section>
 
         <section class="workspace">
           <div class="section-heading"><div><div class="eyebrow muted">GESTIÓN DE LOCACIONES</div><h2>Seguimiento general <span id="count" class="count">0</span></h2><p>Consultá el estado y registrá las novedades de campo.</p></div><button class="button secondary refresh" id="refresh" type="button">↻ <span>Actualizar</span></button></div>
@@ -51,7 +91,7 @@
             <label class="select-wrap"><span class="sr-only">Filtrar por construcción</span><select id="state-filter"><option value="">Toda construcción</option><option value="sin-inicio">Sin fecha de inicio</option><option value="en-curso">En construcción</option><option value="finalizada">Construcción finalizada</option></select></label>
           </div>
           <div class="table-wrap">
-            <table><thead><tr><th>N.º</th><th>LOCACIÓN</th><th>DTO. / TIPO</th><th>CONSTRUCCIÓN</th><th>AVANCE CORTE / RELLENO</th><th>ÚLTIMA ACTUALIZACIÓN</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="location-list"></tbody></table>
+            <table><thead><tr><th>N.º</th><th>LOCACIÓN</th><th>DTO. / TIPO</th><th>CERTIFICACIÓN</th><th>CONSTRUCCIÓN</th><th>AVANCE CORTE / RELLENO</th><th>ÚLTIMA ACTUALIZACIÓN</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="location-list"></tbody></table>
             <div id="empty" class="empty" hidden><div class="empty-icon">⌖</div><h3 id="empty-title">Todavía no hay locaciones</h3><p id="empty-text">Topografía puede registrar la primera locación para comenzar.</p></div>
           </div>
         </section>
